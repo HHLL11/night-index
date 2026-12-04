@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0911">
+  <meta name="description" content="Pilot a survey ship through seven uncharted sites in a resource-management space game.">
+  <title>Night Index — a deep-space survey</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/game.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true">✦</span> NIGHT INDEX</div>
+      <div id="phase" class="phase"><span aria-hidden="true"></span> Flight briefing</div>
+    </header>
+
+    <main>
+      <section id="start" aria-labelledby="start-heading">
+        <div class="hero">
+          <canvas id="hero-art" width="790" height="595" aria-hidden="true"></canvas>
+          <div class="hero-copy">
+            <div class="eyebrow"><span></span> DEEP-SPACE SURVEY</div>
+            <h1 id="start-heading">Night<br><em>Index<span>.</span></em></h1>
+            <p>Beyond Kestrel Relay, seven signals wait to be charted. Bring back a map and three pieces of the unknown.</p>
+            <div class="hero-action"><button id="launch" class="primary" type="button">Launch survey <span aria-hidden="true">✦</span></button><span class="shortcut"><kbd>Enter</kbd></span></div>
+          </div>
+          <div class="hero-caption"><span></span> FAR FOLD <i> / </i> OUTER RING SYSTEM</div>
+        </div>
+        <div class="brief" aria-label="Mission objectives">
+          <div><span class="brief-icon" aria-hidden="true">◎</span><div><h2>Chart four sites</h2><p>Scan nearby signals as you fly.</p></div></div>
+          <div><span class="brief-icon" aria-hidden="true">◇</span><div><h2>Recover three samples</h2><p>Land where the terrain allows.</p></div></div>
+          <div><span class="brief-icon" aria-hidden="true">⌂</span><div><h2>Return to Kestrel</h2><p>Keep enough propellant for the trip home.</p></div></div>
+        </div>
+      </section>
+
+      <section id="play" class="play" aria-label="Survey flight" hidden>
+        <div class="telemetry">
+          <div class="instrument"><div><span>PROPELLANT</span><strong id="fuel-value">100%</strong></div><div class="meter"><span id="fuel-bar"></span></div></div>
+          <div class="instrument"><div><span>HULL INTEGRITY</span><strong id="hull-value">100%</strong></div><div class="meter hull"><span id="hull-bar"></span></div></div>
+          <div class="instrument quota"><div><span>SITES CHARTED</span><strong id="chart-value">0 / 4</strong></div><div class="ticks" id="chart-ticks" aria-hidden="true"></div></div>
+          <div class="instrument quota"><div><span>SAMPLES RECOVERED</span><strong id="sample-value">0 / 3</strong></div><div class="ticks sample-ticks" id="sample-ticks" aria-hidden="true"></div></div>
+        </div>
+
+        <div class="flight-grid">
+          <section class="panel chart-panel" aria-labelledby="chart-heading">
+            <div class="panel-title"><h2 id="chart-heading">Navigation chart</h2><span id="navigation-mode">MANUAL HELM</span></div>
+            <div id="chart-area" class="chart-area">
+              <canvas id="chart" width="864" height="482" aria-label="Star chart of Kestrel Relay and seven survey sites"></canvas>
+              <div id="chart-sites"></div>
+            </div>
+            <div class="chart-footer"><span><b class="ship-legend">▲</b> Survey ship</span><span><b class="charted-legend">●</b> Charted site</span><span id="route-info"></span></div>
+          </section>
+
+          <aside class="panel side-panel" aria-labelledby="log-heading">
+            <div class="panel-title"><h2 id="log-heading">Discovery log</h2><span id="log-count">01 ENTRY</span></div>
+            <ol id="log" class="log" tabindex="0" aria-label="Discoveries, most recent first"></ol>
+            <div class="local-site">
+              <div class="eyebrow" id="site-state">WITHIN RANGE</div>
+              <h3 id="site-name">Kestrel Relay</h3>
+              <p id="site-info">Chart four sites and recover three samples.</p>
+              <div class="site-actions">
+                <button class="action" id="scan" type="button"><kbd>E</kbd><span>Scan</span></button>
+                <button class="action" id="land" type="button"><kbd>L</kbd><span>Land</span></button>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <div class="flight-footer">
+          <div class="controls"><span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> Fly</span><span><kbd>Click</kbd> Set course</span><span><kbd>Esc</kbd> Clear course</span></div>
+          <output id="message" role="status" aria-live="polite"></output>
+        </div>
+      </section>
+
+      <section id="end" class="debrief" aria-labelledby="end-heading" hidden>
+        <div class="debrief-copy">
+          <div class="eyebrow" id="end-status"><span></span> MISSION COMPLETE</div>
+          <h1 id="end-heading">Signal<br><em>received<span>.</span></em></h1>
+          <p id="end-description">Kestrel Relay verified your field records.</p>
+          <div class="sample-inventory"><span>RECOVERED SAMPLES</span><ul id="end-samples"></ul></div>
+          <div class="hero-action"><button id="restart" class="primary" type="button">Launch again <span aria-hidden="true">✦</span></button><span class="shortcut"><kbd>Enter</kbd></span></div>
+        </div>
+        <div class="debrief-right">
+          <canvas id="debrief-art" width="620" height="508" aria-hidden="true"></canvas>
+          <div class="scorecard">
+            <div class="score-top"><span>MISSION SCORE</span><strong id="score">0</strong></div>
+            <dl>
+              <div><dt id="end-charts">Charted sites</dt><dd id="score-charts">0</dd></div>
+              <div><dt id="end-cargo">Recovered samples</dt><dd id="score-samples">0</dd></div>
+              <div><dt id="end-reserves">Ship reserves</dt><dd id="score-reserves">0</dd></div>
+              <div><dt>Relay transmission</dt><dd id="score-returned">0</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="bottom-bar"><span>KESTREL RELAY <i>/</i> SURVEY DIVISION</span><span id="seed-label"></span></footer>
+  </div>
+</body>
+</html>

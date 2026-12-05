@@ -54,11 +54,14 @@ export const server = createServer(async (request, response) => {
 });
 
 async function setOutputPermissions(directory: string) {
-  await chmod(directory, 0o755);
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) await setOutputPermissions(path);
-    if (entry.isFile()) await chmod(path, 0o644);
+    if (entry.isDirectory()) {
+      await chmod(path, 0o755);
+      await setOutputPermissions(path);
+    } else if (entry.isFile()) {
+      await chmod(path, 0o644);
+    }
   }
 }
 

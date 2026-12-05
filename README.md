@@ -8,7 +8,7 @@ Pilot a survey ship through seven uncharted sites beyond Kestrel Relay. Chart at
 
 ## Run
 
-With Node.js 22.18 or later, run `node main.ts` and open `http://localhost:8080`. Use `PORT=8090 node main.ts` to change the port. The game uses Canvas 2D and loads its art, interface, and scripts locally.
+With Node.js 22.18 or later, run `node main.ts --serve` and open `http://localhost:8080` to play. Use `PORT=8090 node main.ts --serve` to change the port. The game uses Canvas 2D and loads its art, interface, and scripts locally.
 
 ## Fly the survey
 
@@ -27,8 +27,8 @@ The default survey seed is `6107`. Add `?seed=1234` to replay the same encounter
 
 ## Contest output
 
-`node main.ts` attempts to package the game and screenshots and write `/output/dossier.json` with the official kit. Set `MAKEFUN_OUTPUT_DIR` to use another destination. The exact kit vendor file is required for packaging.
+`node main.ts` packages the game and screenshots, writes `/output/dossier.json` with the official kit, and exits. Set `MAKEFUN_OUTPUT_DIR` to use another destination. The exact kit vendor file is required for packaging.
 
-On a host that can run `/usr/bin/chromium` and serve the game locally, run `node scripts/capture.mjs` against the running server to capture the three 1280 × 800 contest screenshots. The capture URLs use `?shot=start`, `?shot=play`, and `?shot=end` for deterministic title, exploration, and debrief states.
+On a host that can run `/usr/bin/chromium`, run `node scripts/capture.mjs` against a `--serve` instance to capture the three 1280 × 800 contest screenshots. The capture URLs use `?shot=start`, `?shot=play`, and `?shot=end` for deterministic title, exploration, and debrief states. To replace the contest screenshots, rename the generated `01-title.jpg`, `02-exploration.jpg`, and `03-debrief.jpg` to `1-start.jpg`, `2-play.jpg`, and `3-end.jpg`, respectively.
 
 MIT license.

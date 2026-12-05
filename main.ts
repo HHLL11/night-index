@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { cp, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +53,15 @@ export const server = createServer(async (request, response) => {
   }
 });
 
+async function setOutputPermissions(directory: string) {
+  await chmod(directory, 0o755);
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) await setOutputPermissions(path);
+    if (entry.isFile()) await chmod(path, 0o644);
+  }
+}
+
 async function packageEntry() {
   const vendor = new URL('./vendor/makefun-game.ts', import.meta.url);
   let kit;
@@ -73,23 +82,27 @@ async function packageEntry() {
     screenshots: { max: 4, max_bytes: 262144 },
     game_max_files: 993,
     game_max_bytes: 50331648,
+    game_path_max_bytes: 1000,
   });
-  const serialized = typeof dossier === 'string' || Buffer.isBuffer(dossier) ? dossier : JSON.stringify(dossier);
-  await writeFile(resolve(output, 'dossier.json'), serialized);
+  await writeFile(resolve(output, 'dossier.json'), dossier);
+  await setOutputPermissions(output);
   console.log(`Contest dossier written to ${resolve(output, 'dossier.json')}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const portText = process.env.PORT ?? '8080';
-  const port = Number(portText);
-  if (!/^\d+$/.test(portText) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535.');
-  server.on('error', error => {
-    console.error(`HTTP server failed: ${error.message}`);
-    process.exitCode = 1;
-  });
-  server.listen(port, '0.0.0.0', () => console.log(`Night Index is serving at http://localhost:${port}`));
-  await packageEntry().catch(error => {
-    console.error(`Dossier build failed: ${error.message}`);
-    process.exitCode = 1;
-  });
+  if (process.argv.includes('--serve', 2)) {
+    const portText = process.env.PORT ?? '8080';
+    const port = Number(portText);
+    if (!/^\d+$/.test(portText) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535.');
+    server.on('error', error => {
+      console.error(`HTTP server failed: ${error.message}`);
+      process.exitCode = 1;
+    });
+    server.listen(port, '0.0.0.0', () => console.log(`Night Index is serving at http://localhost:${port}`));
+  } else {
+    await packageEntry().catch(error => {
+      console.error(`Dossier build failed: ${error.message}`);
+      process.exitCode = 1;
+    });
+  }
 }

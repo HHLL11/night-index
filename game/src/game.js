@@ -1,11 +1,13 @@
 import { paintChart, paintHero, paintSiteInset } from './art.js';
 import { eventById } from './events.js';
 import {
-  advance, chooseApproach, chooseEvent, course, createMission, destinations,
-  distance, goals, home, land, map, nearby, points, ready, routeEstimate,
+  advance, chooseApproach, chooseEvent, course, courseForecast, createMission,
+  destinations, distance, goals, home, land, map, nearby, points, ready,
   scan, sites,
 } from './mission.js';
-import { approaches, evaluateContracts, gradeForScore, rarities } from './systems.js';
+import {
+  approaches, evaluateContracts, forecastSummary, gradeForScore, rarities,
+} from './systems.js';
 
 const query = new URLSearchParams(location.search);
 const defaultSeed = 6107;
@@ -71,7 +73,14 @@ function setCourse(site) {
     startFrames();
   }
   course(mission, site);
-  setText(nodes.message, site.name ? `Course set for ${site.name}.` : 'Course set for waypoint.');
+  const forecast = courseForecast(mission, mission.target ?? site);
+  const base = site.name ? `Course set for ${site.name}.` : 'Course set for waypoint.';
+  const warning = forecast.status === 'STRANDED'
+    ? ' Forecast: the return burn is out of reach from there.'
+    : forecast.status === 'TIGHT'
+      ? ' Forecast: a tight return — watch the reserves.'
+      : '';
+  setText(nodes.message, `${base}${warning}`);
   updateFlight();
 }
 
@@ -218,10 +227,13 @@ function updateFlight() {
   tickGroups.chart.forEach((tick, index) => tick.classList.toggle('filled', index < mission.charts.size));
   tickGroups.sample.forEach((tick, index) => tick.classList.toggle('filled', index < mission.samples.size));
   setText(nodes['navigation-mode'], mission.pendingChoice ? 'CHOICE OPEN' : mission.target ? 'AUTOPILOT' : 'MANUAL HELM');
-  const estimate = routeEstimate(mission, mission.target ?? home);
+  const forecast = courseForecast(mission, mission.target ?? home);
+  const estimate = forecast.outbound;
   const hazardText = estimate.zones.length ? ` · VIA ${estimate.zones.map(z => z.kind.toUpperCase()).join(' + ')}` : '';
   const hullText = estimate.hull >= 1 ? ` · HULL −${Math.round(estimate.hull)}` : '';
-  setText(nodes['route-info'], `${mission.target ? 'COURSE' : 'HOME'} ≈ ${Math.ceil(estimate.fuel)} PROP.${hazardText}${hullText}`);
+  setText(nodes['route-info'], `${mission.target ? 'COURSE' : 'HOME'} ≈ ${Math.ceil(estimate.fuel)} PROP.${hazardText}${hullText} · ${forecastSummary(forecast)}`);
+  nodes['route-info'].classList.toggle('forecast-warn', forecast.status !== 'SAFE');
+  nodes['route-info'].classList.toggle('forecast-stranded', forecast.status === 'STRANDED');
 
   const site = nearby(mission);
   const charted = mission.charts.has(site?.id);
@@ -284,6 +296,7 @@ function showEnd(focus = false) {
   setText(nodes['score-contracts'], score.contracts.toLocaleString('en-US'));
   setText(nodes['score-reserves'], score.reserves.toLocaleString('en-US'));
   setText(nodes['score-efficiency'], score.efficiency.toLocaleString('en-US'));
+  setText(nodes['score-nerve'], score.nerve.toLocaleString('en-US'));
   setText(nodes['score-returned'], score.returned.toLocaleString('en-US'));
   setText(nodes['score-penalty'], score.penalty ? `−${score.penalty.toLocaleString('en-US')}` : '0');
   setText(nodes['end-grade'], gradeForScore(score.total, won));
@@ -295,7 +308,10 @@ function showEnd(focus = false) {
     : 'Contracts (none completed)');
   setText(nodes['end-reserves'], `Ship reserves (${Math.floor(mission.fuel)}% prop. / ${Math.floor(mission.hull)}% hull)`);
   setText(nodes['end-penalty'], `Resupply penalty (${mission.resupplies}×)`);
-  setText(nodes['end-stats'], `Distance flown ${Math.round(mission.distanceFlown).toLocaleString('en-US')} units · ${mission.log.length} log entries · seed ${mission.seed}`);
+  const closest = Number.isFinite(mission.closestMargin)
+    ? ` · closest home margin ${Math.floor(mission.closestMargin)}%`
+    : '';
+  setText(nodes['end-stats'], `Distance flown ${Math.round(mission.distanceFlown).toLocaleString('en-US')} units · ${mission.log.length} log entries${closest} · seed ${mission.seed}`);
   const cargo = sites.filter(site => mission.samples.has(site.id)).map(site => {
     const item = document.createElement('li');
     item.textContent = `${site.sample} · ${rarities[mission.sampleRarity[site.id]].label}`;
@@ -468,7 +484,19 @@ function survey(id, approachId, withLanding = true) {
 
 function replayScreenshot(ending) {
   mission = createMission(defaultSeed);
-  if (ending) {
+  if (ending === 'event') {
+    survey('morrow', 'lowpass');
+    survey('silt', 'probe');
+    survey('verge', 'lowpass');
+    flyTo('cinder');
+    scan(mission);
+    chooseApproach(mission, 'lowpass'); // leaves the encounter choice open
+    frozen = true;
+    showScreen('play');
+    setText(nodes.message, 'Cinder Loom charted — an encounter is waiting for your call.');
+    updateFlight();
+    paintChart(nodes.chart, mission, 1.4);
+  } else if (ending) {
     survey('morrow', 'lowpass');
     survey('silt', 'probe');
     survey('needle', 'orbital', false);
@@ -497,8 +525,8 @@ function replayScreenshot(ending) {
 }
 
 const shot = query.get('shot');
-setText(nodes['seed-label'], `SURVEY SEED ${shot === 'play' || shot === 'end' ? defaultSeed : seed}`);
-if (shot === 'play' || shot === 'end') replayScreenshot(shot === 'end');
+setText(nodes['seed-label'], `SURVEY SEED ${shot === 'play' || shot === 'end' || shot === 'event' ? defaultSeed : seed}`);
+if (shot === 'play' || shot === 'end' || shot === 'event') replayScreenshot(shot === 'end' ? true : shot === 'event' ? 'event' : false);
 else {
   showScreen('start');
   paintHero(nodes['hero-art']);

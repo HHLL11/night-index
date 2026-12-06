@@ -114,3 +114,20 @@ export function gradeForScore(total, won) {
 
 export const resupply = { fuel: 60, hull: 20, penalty: 120 };
 export const fragmentValue = 90;
+
+// Reserve forecast thresholds: a course is judged on whether the ship can
+// still reach home after flying it, not only on the outbound burn.
+export const forecastLimits = { tightHomeFuel: 12, tightHull: 25 };
+
+export function returnStatus(arrivalFuel, returnFuel, arrivalHull) {
+  if (arrivalFuel < returnFuel) return 'STRANDED';
+  if (arrivalFuel - returnFuel < forecastLimits.tightHomeFuel
+    || arrivalHull < forecastLimits.tightHull) return 'TIGHT';
+  return 'SAFE';
+}
+
+export function forecastSummary(forecast) {
+  const arrive = Math.max(0, Math.floor(forecast.arrivalFuel));
+  const home = Math.max(0, Math.floor(forecast.homeFuel));
+  return `ARRIVE ${arrive}% · HOME ${home}% · ${forecast.status}`;
+}

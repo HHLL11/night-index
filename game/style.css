@@ -90,6 +90,8 @@ i { color: #6f5f86; font-style: normal; }
 .charted-legend { color: var(--green); }
 .hazard-legend { color: #ff9a8a; }
 #route-info { margin-left: auto; color: var(--lavender); font: 10px var(--mono); }
+#route-info.forecast-warn { color: #ffc9a3; }
+#route-info.forecast-stranded { color: #ff9a8a; font-weight: 700; }
 .side-panel { display: flex; flex-direction: column; min-height: 0; }
 .log { flex: 1 1 0; min-height: 58px; overflow: auto; scrollbar-color: #514266 transparent; list-style: none; margin: 0; padding: 2px 13px; }
 .cargo { border-top: 1px solid var(--line); padding: 9px 13px; background: #12101d; }
@@ -108,16 +110,24 @@ i { color: #6f5f86; font-style: normal; }
 .log p { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
 .local-site { border-top: 1px solid var(--line); padding: 11px 13px 13px; background: #151122; }
 #site-art { display: block; width: 100%; height: 86px; border: 1px solid #2e2745; margin-bottom: 8px; background: #0c0a16; }
-.local-site.choosing #site-art { display: none; }
+/* The site close-up stays visible while a choice is open: it is the
+   planet the choice is about, so hiding it would hide the stakes. The
+   log gives up height instead, and the choice rows compact slightly. */
+.local-site.choosing #site-art { width: 76%; height: auto; margin: 0 auto 6px; }
 .local-site.choosing p { min-height: 0; }
+.local-site.choosing h3 { font-size: 20px; }
+.local-site.choosing .choice-option { padding: 4px 9px; }
+.side-panel:has(.choosing) .log { min-height: 22px; }
+.side-panel:has(.choosing) .cargo { padding: 7px 13px; }
+.side-panel:has(.choosing) .local-site { padding-top: 8px; }
 .local-site .eyebrow { font-size: 9px; letter-spacing: .11em; }
 .local-site h3 { font: 400 24px Georgia, serif; margin: 4px 0; }
 .local-site p { font-size: 12px; color: var(--muted); line-height: 1.45; min-height: 34px; }
-.choice-panel { margin-top: 8px; border: 1px solid #554867; background: #1d1730; padding: 9px; }
+.choice-panel { margin-top: 7px; border: 1px solid #554867; background: #1d1730; padding: 7px 9px; }
 .choice-title { font-size: 13px; font-weight: 700; color: var(--white); }
 .choice-detail { font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 2px; min-height: 0; }
-.choice-options { display: grid; gap: 5px; margin-top: 7px; }
-.choice-option { text-align: left; border: 1px solid #433658; background: #241b38; color: var(--white); padding: 6px 9px; display: grid; gap: 1px; }
+.choice-options { display: grid; gap: 4px; margin-top: 6px; }
+.choice-option { text-align: left; border: 1px solid #433658; background: #241b38; color: var(--white); padding: 5px 9px; display: grid; gap: 1px; }
 .choice-option:hover { background: #36294a; border-color: var(--orange); }
 .choice-head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .choice-effect { font-size: 11px; color: var(--muted); }

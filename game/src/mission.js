@@ -1,7 +1,7 @@
 import { drawEvent, eventById } from './events.js';
 import {
   approaches, contractBonus, fragmentValue, hazardAt, rarities,
-  resupply as resupplyTerms, rollRarity, routeCost, sampleValue,
+  resupply as resupplyTerms, returnStatus, rollRarity, routeCost, sampleValue,
 } from './systems.js';
 
 export const map = { width: 864, height: 482 };
@@ -38,7 +38,7 @@ export function createMission(seed) {
     sampleRarity: {}, sampleValues: {}, qualityHints: {},
     approachBonus: 0, eventBonus: 0, fragments: 0, resupplies: 0,
     distanceFlown: 0, target: null, pendingChoice: null, usedEvents: [],
-    hazardNow: null,
+    hazardNow: null, closestMargin: Infinity, warnedStranded: false,
     log: [{ title: 'Undock confirmed', detail: 'Kestrel Relay is standing by. Contracts: chart Far Fold, land an exotic sample, complete the full survey.', tone: 'info' }],
     trail: [{ x: home.x, y: home.y }], result: null,
   };
@@ -55,6 +55,32 @@ export function course(mission, destination) {
 
 export function routeEstimate(mission, destination) {
   return routeCost(mission, destination, { fuelPerUnit, speed });
+}
+
+// Price a course end to end: the burn to reach the destination, the burn
+// to come home from there, and whether the ship survives both legs.
+export function courseForecast(mission, destination) {
+  const outbound = routeEstimate(mission, destination);
+  const homeward = routeCost(destination, home, { fuelPerUnit, speed });
+  const arrivalFuel = mission.fuel - outbound.fuel;
+  const arrivalHull = mission.hull - outbound.hull;
+  const homeFuel = arrivalFuel - homeward.fuel;
+  return {
+    outbound,
+    homeward,
+    arrivalFuel,
+    arrivalHull,
+    homeFuel,
+    homeHull: arrivalHull - homeward.hull,
+    status: returnStatus(arrivalFuel, homeward.fuel, arrivalHull),
+  };
+}
+
+// Propellant margin over the direct burn home from the ship's position:
+// negative means the relay is already out of reach without a resupply
+// the ship cannot take, so the run is living on borrowed distance.
+export function homeMargin(mission) {
+  return mission.fuel - routeCost(mission, home, { fuelPerUnit, speed }).fuel;
 }
 
 function checkLoss(mission) {
@@ -93,6 +119,14 @@ export function advance(mission, seconds, steerX = 0, steerY = 0) {
     mission.fuel -= flown * fuelPerUnit * (zone ? zone.fuelFactor : 1);
     if (zone) mission.hull -= zone.hullPerSec * seconds;
     clampReserves(mission);
+    const margin = homeMargin(mission);
+    if (margin < mission.closestMargin) mission.closestMargin = margin;
+    if (margin < 0 && !mission.warnedStranded) {
+      mission.warnedStranded = true;
+      report(mission, 'Return out of reach', 'Propellant no longer covers the burn home. Every unit flown now is borrowed.', 'warn');
+    } else if (margin > 5) {
+      mission.warnedStranded = false;
+    }
     if (distance(mission, mission.trail.at(-1)) >= 11) {
       mission.trail.push({ x: mission.x, y: mission.y });
       if (mission.trail.length > 140) mission.trail.shift();
@@ -211,12 +245,17 @@ export function points(mission) {
     + mission.fragments * fragmentValue;
   const contracts = contractBonus(mission);
   const efficiency = mission.result === 'win' ? Math.round((mission.fuel + mission.hull) / 2) : 0;
+  // Nerve pays for winning after the home margin nearly closed: the
+  // forecast makes the risk a choice, so surviving it earns credit.
+  const nerve = mission.result === 'win' && mission.closestMargin < 6
+    ? (mission.closestMargin < 2 ? 120 : 60)
+    : 0;
   const reserves = Math.floor(mission.fuel) * 2 + Math.floor(mission.hull);
   const returned = mission.result === 'win' ? 350 : 0;
   const penalty = mission.resupplies * resupplyTerms.penalty;
-  const total = charts + samples + mission.eventBonus + contracts + efficiency + reserves + returned - penalty;
+  const total = charts + samples + mission.eventBonus + contracts + efficiency + nerve + reserves + returned - penalty;
   return {
     charts, samples, events: mission.eventBonus, contracts, efficiency,
-    reserves, returned, penalty, total,
+    nerve, reserves, returned, penalty, total,
   };
 }

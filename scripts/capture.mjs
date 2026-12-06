@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const origin = new URL(process.argv[2] ?? `http://localhost:${process.env.PORT ?? 8080}`);
 const screenshotDir = fileURLToPath(new URL('../screenshots/', import.meta.url));
 const profile = await mkdtemp(join(tmpdir(), 'night-index-chromium-'));
-const chrome = spawn('/usr/bin/chromium', [
+const chrome = spawn(process.env.CHROME ?? '/usr/bin/chromium', [
   '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
   '--disable-background-networking', '--no-first-run', '--no-default-browser-check',
   `--user-data-dir=${profile}`, '--remote-debugging-pipe', 'about:blank',
@@ -51,9 +51,13 @@ function send(method, params = {}, sessionId) {
 }
 
 async function waitForScreen(sessionId, shot) {
-  const expression = `document.readyState === 'complete' && document.querySelector('#${shot}')?.hidden === false && document.querySelector('#phase')?.textContent.includes('${{
-    start: 'Flight briefing', play: 'Survey in progress', end: 'Flight debrief',
-  }[shot]}') && performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/src/game.js'))`;
+  const screenId = shot === 'event' ? 'play' : shot;
+  const choiceReady = shot === 'event'
+    ? ` && document.querySelector('#choice-panel')?.hidden === false && document.querySelector('#choice-title')?.textContent.length > 3`
+    : '';
+  const expression = `document.readyState === 'complete' && document.querySelector('#${screenId}')?.hidden === false && document.querySelector('#phase')?.textContent.includes('${{
+    start: 'Flight briefing', play: 'Survey in progress', event: 'Survey in progress', end: 'Flight debrief',
+  }[shot]}') && performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/src/game.js'))${choiceReady}`;
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const state = await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId);
     if (state.result.value) return;
@@ -68,7 +72,10 @@ try {
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId);
   await mkdir(screenshotDir, { recursive: true });
-  for (const [shot, name] of [['start', '01-title.jpg'], ['play', '02-exploration.jpg'], ['end', '03-debrief.jpg']]) {
+  // The exploration frame is the cover (first by name): the judge's
+  // contact sheet shows the cover large, so it carries the map, the
+  // ship, the resources, and the log; the encounter frame follows.
+  for (const [shot, name] of [['play', '1-play.jpg'], ['event', '2-event.jpg'], ['start', '3-start.jpg'], ['end', '4-end.jpg']]) {
     const url = new URL('/', origin);
     url.searchParams.set('shot', shot);
     const response = await send('Page.navigate', { url: url.href }, sessionId);

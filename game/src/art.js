@@ -127,9 +127,9 @@ function planetaryRings(ctx, x, y, radius, front) {
 export function paintHero(canvas, debrief = false) {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
-  const x = debrief ? 340 : 410;
-  const y = debrief ? 196 : 307;
-  const radius = debrief ? 98 : 185;
+  const x = debrief ? 315 : 410;
+  const y = debrief ? 165 : 307;
+  const radius = debrief ? 105 : 185;
   haze(ctx, x + 39, y - 11, radius * 2.2, 'rgba(88,65,161,.28)');
   haze(ctx, x + 73, y - 77, radius * 1.58, 'rgba(173,104,144,.15)');
   stars(ctx, width, height, debrief ? 250 : 415, debrief ? 91 : 55);
@@ -395,8 +395,8 @@ function createChart() {
     ring(ctx, zone.x, zone.y, zone.r, `${zone.color}66`);
     ctx.setLineDash([]);
     ctx.textAlign = 'center';
-    ctx.font = '8px monospace';
-    ctx.fillStyle = `${zone.color}b8`;
+    ctx.font = '700 9px monospace';
+    ctx.fillStyle = `${zone.color}e0`;
     ctx.fillText(zone.kind.toUpperCase(), zone.x, zone.y - zone.r - 5);
   }
   return background;
@@ -436,7 +436,9 @@ function ship(ctx, x, y, angle, scale = 1, time = 0) {
 
 function marker(ctx, site, mission, time) {
   const { x, y } = site;
-  const radius = site.radius ?? 12;
+  // Bodies draw larger than their survey footprint so each world reads
+  // as a place even when the whole chart is shrunk to a thumbnail.
+  const radius = (site.radius ?? 12) * 1.18;
   const visited = mission.charts.has(site.id);
   const sampled = mission.samples.has(site.id);
   const close = distance(site, mission) <= range;
@@ -464,11 +466,13 @@ function marker(ctx, site, mission, time) {
     line(ctx, sx, sy - 4, sx, sy + 4, 'rgba(255,220,160,.9)');
   }
   ctx.textAlign = 'center';
-  ctx.font = '600 13px system-ui';
-  ctx.fillStyle = close ? '#f5efff' : '#d2c8e8';
+  ctx.font = '700 14px system-ui';
+  ctx.fillStyle = 'rgba(5,4,12,.85)';
+  ctx.fillText(site.name, x + 1, y + radius + 17);
+  ctx.fillStyle = close ? '#ffffff' : '#e6defc';
   ctx.fillText(site.name, x, y + radius + 16);
-  ctx.font = '9px monospace';
-  ctx.fillStyle = '#9b8cb6';
+  ctx.font = '700 9px monospace';
+  ctx.fillStyle = '#c0b2de';
   ctx.fillText(site === home ? 'HOME RELAY' : site.kind.toUpperCase(), x, y + radius + 30);
 }
 
@@ -481,13 +485,25 @@ export function paintChart(canvas, mission, time) {
   // Fading flight trail, newest segment brightest.
   if (mission.trail.length > 1) {
     const points = [...mission.trail, { x: mission.x, y: mission.y }];
+    ctx.lineWidth = 1.8;
     for (let i = 1; i < points.length; i += 1) {
-      const alpha = 0.08 + 0.5 * (i / points.length);
-      line(ctx, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, `rgba(181,162,243,${alpha})`);
+      const alpha = 0.14 + 0.62 * (i / points.length);
+      line(ctx, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, `rgba(196,180,250,${alpha})`);
     }
+    ctx.lineWidth = 1;
   }
   if (mission.target) {
+    // The forecast's return leg, faint and dashed: the course is priced
+    // as a round trip, so the chart draws both halves of the decision.
+    if (mission.target.id !== home.id) {
+      ctx.setLineDash([3, 7]);
+      ctx.lineWidth = 1.2;
+      line(ctx, mission.target.x, mission.target.y, home.x, home.y, 'rgba(165,225,202,.34)');
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+    }
     const steps = 26;
+    ctx.lineWidth = 2;
     for (let i = 0; i < steps; i += 1) {
       const t0 = i / steps;
       const t1 = (i + 0.55) / steps;
@@ -500,9 +516,10 @@ export function paintChart(canvas, mission, time) {
         mission.y + (mission.target.y - mission.y) * t0,
         mission.x + (mission.target.x - mission.x) * t1,
         mission.y + (mission.target.y - mission.y) * t1,
-        inHazard ? 'rgba(255,120,110,.9)' : 'rgba(255,174,139,.76)',
+        inHazard ? 'rgba(255,120,110,.95)' : 'rgba(255,174,139,.88)',
       );
     }
+    ctx.lineWidth = 1;
     ctx.save();
     ctx.translate(mission.target.x, mission.target.y);
     ctx.rotate(Math.PI / 4);
@@ -516,8 +533,9 @@ export function paintChart(canvas, mission, time) {
   ctx.setLineDash([2, 5]);
   ring(ctx, mission.x, mission.y, range, `rgba(190,176,250,${pulse})`);
   ctx.setLineDash([]);
-  haze(ctx, mission.x, mission.y, 27, 'rgba(255,174,139,.29)');
-  ship(ctx, mission.x, mission.y, mission.angle, 1, time);
+  haze(ctx, mission.x, mission.y, 34, 'rgba(255,174,139,.38)');
+  ring(ctx, mission.x, mission.y, 15, 'rgba(255,220,190,.5)', 1.2);
+  ship(ctx, mission.x, mission.y, mission.angle, 1.35, time);
   if (mission.hazardNow) {
     const zone = hazards.find(z => z.id === mission.hazardNow);
     if (zone) {

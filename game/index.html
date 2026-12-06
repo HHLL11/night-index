@@ -29,9 +29,9 @@
           <div class="hero-caption"><span></span> FAR FOLD <i> / </i> OUTER RING SYSTEM</div>
         </div>
         <div class="brief" aria-label="Mission objectives">
-          <div><span class="brief-icon" aria-hidden="true">◎</span><div><h2>Chart four sites</h2><p>Scan nearby signals as you fly.</p></div></div>
-          <div><span class="brief-icon" aria-hidden="true">◇</span><div><h2>Recover three samples</h2><p>Land where the terrain allows.</p></div></div>
-          <div><span class="brief-icon" aria-hidden="true">⌂</span><div><h2>Return to Kestrel</h2><p>Keep enough propellant for the trip home.</p></div></div>
+          <div><span class="brief-icon" aria-hidden="true">◎</span><div><h2>Chart four sites</h2><p>Pick a survey approach at each signal: safe orbit, low pass, or a risky probe.</p></div></div>
+          <div><span class="brief-icon" aria-hidden="true">◇</span><div><h2>Recover three samples</h2><p>Land for graded samples — exotic finds pay the most. Mind the hazard zones.</p></div></div>
+          <div><span class="brief-icon" aria-hidden="true">⌂</span><div><h2>Return to Kestrel</h2><p>Transmit to finish, or resupply at the relay for a score penalty.</p></div></div>
         </div>
       </section>
 
@@ -43,6 +43,12 @@
           <div class="instrument quota"><div><span>SAMPLES RECOVERED</span><strong id="sample-value">0 / 3</strong></div><div class="ticks sample-ticks" id="sample-ticks" aria-hidden="true"></div></div>
         </div>
 
+        <div class="objectives" aria-label="Contract objectives">
+          <span class="objectives-label">CONTRACTS</span>
+          <div id="objectives-list" class="objectives-list"></div>
+          <span id="score-live" class="score-live">SCORE 0</span>
+        </div>
+
         <div class="flight-grid">
           <section class="panel chart-panel" aria-labelledby="chart-heading">
             <div class="panel-title"><h2 id="chart-heading">Navigation chart</h2><span id="navigation-mode">MANUAL HELM</span></div>
@@ -50,25 +56,35 @@
               <canvas id="chart" width="864" height="482" aria-label="Star chart of Kestrel Relay and seven survey sites"></canvas>
               <div id="chart-sites"></div>
             </div>
-            <div class="chart-footer"><span><b class="ship-legend">▲</b> Survey ship</span><span><b class="charted-legend">●</b> Charted site</span><span id="route-info"></span></div>
+            <div class="chart-footer"><span><b class="ship-legend">▲</b> Survey ship</span><span><b class="charted-legend">●</b> Charted site</span><span><b class="hazard-legend">◌</b> Hazard zone</span><span id="route-info"></span></div>
           </section>
 
           <aside class="panel side-panel" aria-labelledby="log-heading">
             <div class="panel-title"><h2 id="log-heading">Discovery log</h2><span id="log-count">01 ENTRY</span></div>
             <ol id="log" class="log" tabindex="0" aria-label="Discoveries, most recent first"></ol>
+            <div class="cargo">
+              <span class="cargo-label">CARGO</span>
+              <ul id="cargo-list" class="cargo-list"></ul>
+            </div>
             <div class="local-site">
+              <canvas id="site-art" width="276" height="118" aria-hidden="true"></canvas>
               <div class="eyebrow" id="site-state">WITHIN RANGE</div>
               <h3 id="site-name">Kestrel Relay</h3>
               <p id="site-info">Chart four sites and recover three samples.</p>
-              <div class="site-actions">
+              <div class="site-actions" id="site-actions">
                 <button class="action" id="scan" type="button"><kbd>E</kbd><span>Scan</span></button>
                 <button class="action" id="land" type="button"><kbd>L</kbd><span>Land</span></button>
+              </div>
+              <div class="choice-panel" id="choice-panel" hidden>
+                <div class="choice-title" id="choice-title">Survey approach</div>
+                <p class="choice-detail" id="choice-detail"></p>
+                <div class="choice-options" id="choice-options"></div>
               </div>
             </div>
           </aside>
         </div>
         <div class="flight-footer">
-          <div class="controls"><span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> Fly</span><span><kbd>Click</kbd> Set course</span><span><kbd>Esc</kbd> Clear course</span></div>
+          <div class="controls"><span><kbd>WASD</kbd> <kbd>↑↓←→</kbd> Fly</span><span><kbd>Click</kbd> Set course</span><span><kbd>E</kbd> Scan / transmit</span><span><kbd>L</kbd> Land</span><span><kbd>1–3</kbd> Choose</span><span><kbd>Esc</kbd> Clear course</span></div>
           <output id="message" role="status" aria-live="polite"></output>
         </div>
       </section>
@@ -78,7 +94,9 @@
           <div class="eyebrow" id="end-status"><span></span> MISSION COMPLETE</div>
           <h1 id="end-heading">Signal<br><em>received<span>.</span></em></h1>
           <p id="end-description">Kestrel Relay verified your field records.</p>
+          <div class="grade-line"><span>SURVEY GRADE</span><strong id="end-grade">Surveyor</strong></div>
           <div class="sample-inventory"><span>RECOVERED SAMPLES</span><ul id="end-samples"></ul></div>
+          <div class="findings"><span>FIELD FINDINGS</span><ul id="end-findings"></ul></div>
           <div class="hero-action"><button id="restart" class="primary" type="button">Launch again <span aria-hidden="true">✦</span></button><span class="shortcut"><kbd>Enter</kbd></span></div>
         </div>
         <div class="debrief-right">
@@ -88,9 +106,14 @@
             <dl>
               <div><dt id="end-charts">Charted sites</dt><dd id="score-charts">0</dd></div>
               <div><dt id="end-cargo">Recovered samples</dt><dd id="score-samples">0</dd></div>
+              <div><dt>Encounters &amp; probes</dt><dd id="score-events">0</dd></div>
+              <div><dt id="end-contracts">Contracts</dt><dd id="score-contracts">0</dd></div>
               <div><dt id="end-reserves">Ship reserves</dt><dd id="score-reserves">0</dd></div>
+              <div><dt>Efficiency bonus</dt><dd id="score-efficiency">0</dd></div>
               <div><dt>Relay transmission</dt><dd id="score-returned">0</dd></div>
+              <div><dt id="end-penalty">Resupply penalty</dt><dd id="score-penalty">0</dd></div>
             </dl>
+            <p class="score-stats" id="end-stats"></p>
           </div>
         </div>
       </section>

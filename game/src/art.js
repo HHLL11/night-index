@@ -1,9 +1,11 @@
 import { destinations, distance, home, map, randomFrom, range } from './mission.js';
+import { hazards } from './systems.js';
 
 const tau = Math.PI * 2;
 const ink = '#0a0a13';
 const violet = '#b7acf9';
 const ember = '#ffae8b';
+const mint = '#a5e1ca';
 
 function ring(ctx, x, y, radius, color, width = 1) {
   ctx.beginPath();
@@ -125,9 +127,9 @@ function planetaryRings(ctx, x, y, radius, front) {
 export function paintHero(canvas, debrief = false) {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
-  const x = debrief ? 328 : 410;
-  const y = debrief ? 263 : 307;
-  const radius = debrief ? 113 : 185;
+  const x = debrief ? 340 : 410;
+  const y = debrief ? 196 : 307;
+  const radius = debrief ? 98 : 185;
   haze(ctx, x + 39, y - 11, radius * 2.2, 'rgba(88,65,161,.28)');
   haze(ctx, x + 73, y - 77, radius * 1.58, 'rgba(173,104,144,.15)');
   stars(ctx, width, height, debrief ? 250 : 415, debrief ? 91 : 55);
@@ -143,6 +145,16 @@ export function paintHero(canvas, debrief = false) {
   planetaryRings(ctx, x, y, radius, false);
   planet(ctx, x, y, radius);
   planetaryRings(ctx, x, y, radius, true);
+  if (debrief) {
+    // Archive signal waves rising from the relay satellite.
+    for (let wave = 0; wave < 3; wave += 1) {
+      ctx.beginPath();
+      ctx.arc(432, 108, 20 + wave * 13, -0.7, 0.9);
+      ctx.strokeStyle = `rgba(165,225,202,${0.5 - wave * 0.13})`;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  }
 
   const satellite = debrief ? { x: 432, y: 108 } : { x: 576, y: 113 };
   const edge = debrief ? 498 : 649;
@@ -156,10 +168,183 @@ export function paintHero(canvas, debrief = false) {
   if (!debrief) {
     const probe = { x: 203, y: 417 };
     ring(ctx, probe.x, probe.y, 16, 'rgba(255,174,139,.32)');
-    ship(ctx, probe.x, probe.y, -0.5, 0.85);
+    ship(ctx, probe.x, probe.y, -0.5, 0.85, 0);
     line(ctx, probe.x - 19, probe.y + 1, 142, probe.y + 1, 'rgba(255,174,139,.42)');
     ctx.fillStyle = ember;
     ctx.fillText('KESTREL', 98, probe.y + 4);
+  }
+}
+
+// --- Chart bodies -------------------------------------------------------
+
+function seededPoints(seed, count, radius) {
+  const random = randomFrom(seed);
+  const points = [];
+  for (let i = 0; i < count; i += 1) {
+    const angle = random() * tau;
+    const dist = Math.sqrt(random()) * radius * 0.82;
+    points.push({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist, s: random() });
+  }
+  return points;
+}
+
+function bodyBase(ctx, x, y, radius, color) {
+  const globe = ctx.createRadialGradient(x - radius * 0.42, y - radius * 0.46, 1, x, y, radius);
+  globe.addColorStop(0, color);
+  globe.addColorStop(0.55, `${color}b8`);
+  globe.addColorStop(1, '#1d1530');
+  dot(ctx, x, y, radius, globe);
+  // Terminator shading on the lower-right limb.
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, tau);
+  ctx.clip();
+  const shade = ctx.createRadialGradient(x + radius * 0.7, y + radius * 0.7, radius * 0.1, x, y, radius * 1.5);
+  shade.addColorStop(0, 'rgba(5,4,12,.55)');
+  shade.addColorStop(1, 'transparent');
+  ctx.fillStyle = shade;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.restore();
+  ring(ctx, x, y, radius, `${color}9a`);
+}
+
+function clipBody(ctx, x, y, radius) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, tau);
+  ctx.clip();
+}
+
+export function drawBody(ctx, site, x, y, radius, time = 0) {
+  const { color } = site;
+  haze(ctx, x, y, radius * 2.5, `${color}2e`);
+  if (site.id === 'home') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = ink;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    const s = radius * 0.72;
+    ctx.fillRect(-s, -s, s * 2, s * 2);
+    ctx.strokeRect(-s, -s, s * 2, s * 2);
+    ctx.restore();
+    ctx.strokeStyle = `${color}aa`;
+    ctx.lineWidth = 2;
+    line(ctx, x - radius * 1.5, y, x - radius * 0.7, y, `${color}aa`);
+    line(ctx, x + radius * 0.7, y, x + radius * 1.5, y, `${color}aa`);
+    dot(ctx, x, y, 3, color);
+    const blink = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.2));
+    dot(ctx, x, y - radius * 0.95, 2, `rgba(255,174,139,${blink})`);
+    return;
+  }
+  if (site.id === 'needle') {
+    // Debris field: a tumbling shard cluster around a pulsing core.
+    const shards = seededPoints(4102, 26, radius * 1.7);
+    for (const shard of shards) {
+      ctx.save();
+      ctx.translate(x + shard.x, y + shard.y);
+      ctx.rotate(shard.s * tau + time * 0.05);
+      ctx.fillStyle = shard.s > 0.6 ? '#cdd9f4' : '#8fa3cc';
+      const s = 1.6 + shard.s * 3.4;
+      ctx.beginPath();
+      ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, s * 0.6); ctx.lineTo(-s * 0.4, -s * 0.7);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    const pulse = 5 + Math.sin(time * 2.4) * 1.6;
+    dot(ctx, x, y, 2.2, '#e8efff');
+    ring(ctx, x, y, pulse, 'rgba(180,198,238,.55)');
+    return;
+  }
+  if (site.id === 'fold') {
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * 1.85, radius * 0.42, -0.38, Math.PI, tau);
+    ctx.strokeStyle = `${color}88`;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+  }
+  bodyBase(ctx, x, y, radius, color);
+  ctx.save();
+  clipBody(ctx, x, y, radius);
+  if (site.id === 'fold') {
+    for (let band = -3; band <= 3; band += 1) {
+      ctx.beginPath();
+      ctx.ellipse(x, y + band * radius * 0.24, radius * 1.05, radius * 0.16, 0, 0, tau);
+      ctx.strokeStyle = band % 2 ? 'rgba(70,52,130,.5)' : 'rgba(214,200,255,.34)';
+      ctx.lineWidth = radius * 0.11;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(x + radius * 0.34, y + radius * 0.3, radius * 0.3, radius * 0.16, -0.2, 0, tau);
+    ctx.fillStyle = 'rgba(255,174,139,.5)';
+    ctx.fill();
+  } else if (site.id === 'verge') {
+    ctx.strokeStyle = 'rgba(235,255,250,.55)';
+    ctx.lineWidth = 1;
+    const cracks = seededPoints(7331, 7, radius);
+    for (const crack of cracks) {
+      ctx.beginPath();
+      ctx.moveTo(x + crack.x, y + crack.y);
+      ctx.lineTo(x + crack.x * 0.4 + radius * 0.2, y + crack.y * 0.5 - radius * 0.15);
+      ctx.lineTo(x + crack.x * 0.1 - radius * 0.25, y + crack.y * 0.2 + radius * 0.3);
+      ctx.stroke();
+    }
+    dot(ctx, x + radius * 0.3, y - radius * 0.34, 2.2, 'rgba(190,255,240,.95)');
+    haze(ctx, x + radius * 0.3, y - radius * 0.34, radius * 0.5, 'rgba(162,221,217,.35)');
+  } else if (site.id === 'cinder') {
+    ctx.strokeStyle = 'rgba(255,140,80,.85)';
+    ctx.lineWidth = 1.3;
+    const fissures = seededPoints(9182, 6, radius);
+    for (const f of fissures) {
+      ctx.beginPath();
+      ctx.moveTo(x + f.x, y + f.y);
+      ctx.lineTo(x + f.x * 0.3, y + f.y * 0.4 + radius * 0.2);
+      ctx.lineTo(x - f.x * 0.5, y + f.y * 0.1 - radius * 0.2);
+      ctx.stroke();
+    }
+    dot(ctx, x - radius * 0.2, y + radius * 0.25, 2.6, 'rgba(255,190,120,.95)');
+  } else if (site.id === 'echo') {
+    for (const crater of seededPoints(5510, 5, radius)) {
+      ring(ctx, x + crater.x, y + crater.y, 2 + crater.s * radius * 0.22, 'rgba(90,64,40,.65)', 1.4);
+      ring(ctx, x + crater.x, y + crater.y, 1 + crater.s * radius * 0.12, 'rgba(255,240,210,.4)');
+    }
+  } else if (site.id === 'silt') {
+    ctx.strokeStyle = 'rgba(120,60,35,.5)';
+    ctx.lineWidth = 1.6;
+    for (let band = -2; band <= 2; band += 1) {
+      ctx.beginPath();
+      for (let px = -radius; px <= radius; px += 4) {
+        const py = y + band * radius * 0.3 + Math.sin(px * 0.14 + band) * radius * 0.07;
+        if (px === -radius) ctx.moveTo(x + px, py); else ctx.lineTo(x + px, py);
+      }
+      ctx.stroke();
+    }
+  } else if (site.id === 'morrow') {
+    ctx.beginPath();
+    ctx.moveTo(x - radius * 0.7, y + radius * 0.5);
+    ctx.lineTo(x + radius * 0.55, y - radius * 0.65);
+    ctx.strokeStyle = 'rgba(240,230,255,.6)';
+    ctx.lineWidth = radius * 0.34;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(90,70,150,.55)';
+    ctx.lineWidth = 1;
+    line(ctx, x - radius * 0.5, y - radius * 0.2, x + radius * 0.4, y + radius * 0.45, 'rgba(90,70,150,.55)');
+    line(ctx, x - radius * 0.1, y - radius * 0.7, x + radius * 0.2, y + radius * 0.6, 'rgba(90,70,150,.45)');
+  }
+  ctx.restore();
+  if (site.id === 'fold') {
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * 1.85, radius * 0.42, -0.38, 0, Math.PI);
+    ctx.strokeStyle = `${color}cc`;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+  }
+  if (site.id === 'cinder') {
+    // Volcanic plume drifting off the limb.
+    for (let puff = 0; puff < 4; puff += 1) {
+      const t = (time * 0.14 + puff * 0.25) % 1;
+      dot(ctx, x + radius * 0.15 + t * radius * 0.5, y - radius * (0.8 + t * 0.7), 2 + t * 4, `rgba(245,154,105,${0.4 - t * 0.3})`);
+    }
   }
 }
 
@@ -170,10 +355,13 @@ function createChart() {
   const ctx = background.getContext('2d');
   ctx.fillStyle = ink;
   ctx.fillRect(0, 0, map.width, map.height);
-  haze(ctx, 650, 191, 320, 'rgba(87,58,150,.27)');
-  haze(ctx, 280, 432, 280, 'rgba(63,57,119,.19)');
-  haze(ctx, 765, 324, 218, 'rgba(119,54,79,.16)');
-  stars(ctx, map.width, map.height, 395, 1782);
+  haze(ctx, 650, 191, 340, 'rgba(87,58,150,.3)');
+  haze(ctx, 280, 432, 300, 'rgba(63,57,119,.22)');
+  haze(ctx, 765, 324, 230, 'rgba(119,54,79,.18)');
+  haze(ctx, 180, 120, 240, 'rgba(54,80,140,.16)');
+  haze(ctx, 470, 260, 260, 'rgba(80,50,120,.14)');
+  stars(ctx, map.width, map.height, 560, 1782);
+  stars(ctx, map.width, map.height, 130, 9021);
   for (let x = 26; x < map.width; x += 54) line(ctx, x, 0, x, map.height, 'rgba(184,169,244,.056)');
   for (let y = 31; y < map.height; y += 46) line(ctx, 0, y, map.width, y, 'rgba(184,169,244,.056)');
   for (let x = 26; x < map.width; x += 108) {
@@ -193,14 +381,41 @@ function createChart() {
     ctx.stroke();
   }
   ctx.restore();
+  // Hazard zones: translucent fields with dashed rims and labels.
+  for (const zone of hazards) {
+    const fill = ctx.createRadialGradient(zone.x, zone.y, 0, zone.x, zone.y, zone.r);
+    fill.addColorStop(0, `${zone.color}1f`);
+    fill.addColorStop(0.8, `${zone.color}12`);
+    fill.addColorStop(1, 'transparent');
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(zone.x, zone.y, zone.r, 0, tau);
+    ctx.fill();
+    ctx.setLineDash([4, 6]);
+    ring(ctx, zone.x, zone.y, zone.r, `${zone.color}66`);
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.font = '8px monospace';
+    ctx.fillStyle = `${zone.color}b8`;
+    ctx.fillText(zone.kind.toUpperCase(), zone.x, zone.y - zone.r - 5);
+  }
   return background;
 }
 
-function ship(ctx, x, y, angle, scale = 1) {
+function ship(ctx, x, y, angle, scale = 1, time = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(scale, scale);
+  // Engine flame with a steady flicker.
+  const flame = 7 + Math.sin(time * 17) * 2 + Math.sin(time * 29) * 1.2;
+  const jet = ctx.createLinearGradient(-6, 0, -6 - flame, 0);
+  jet.addColorStop(0, 'rgba(255,190,140,.95)');
+  jet.addColorStop(1, 'transparent');
+  ctx.fillStyle = jet;
+  ctx.beginPath();
+  ctx.moveTo(-6, 3.4); ctx.lineTo(-6 - flame, 0); ctx.lineTo(-6, -3.4);
+  ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffb28e';
   ctx.strokeStyle = '#190f18';
   ctx.lineWidth = 1.5;
@@ -212,12 +427,18 @@ function ship(ctx, x, y, angle, scale = 1) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#3a2440';
+  ctx.beginPath();
+  ctx.moveTo(6, 0); ctx.lineTo(-3, 3.4); ctx.lineTo(-3, -3.4);
+  ctx.closePath(); ctx.fill();
   ctx.restore();
 }
 
 function marker(ctx, site, mission, time) {
-  const { x, y, color } = site;
+  const { x, y } = site;
+  const radius = site.radius ?? 12;
   const visited = mission.charts.has(site.id);
+  const sampled = mission.samples.has(site.id);
   const close = distance(site, mission) <= range;
   const targeted = mission.target?.id === site.id;
   if (close || targeted) {
@@ -225,45 +446,30 @@ function marker(ctx, site, mission, time) {
     ring(ctx, x, y, range, targeted ? 'rgba(255,174,139,.54)' : 'rgba(204,182,251,.44)');
     ctx.setLineDash([]);
   }
-  if (close) ring(ctx, x, y, 26 + Math.sin(time * 2.4) * 4, 'rgba(203,182,255,.26)');
-  haze(ctx, x, y, site.id === 'fold' ? 43 : 29, `${color}36`);
-  if (site === home || site.id === 'needle') {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = ink;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.4;
-    ctx.fillRect(-8, -8, 16, 16);
-    ctx.strokeRect(-8, -8, 16, 16);
-    ctx.restore();
-    dot(ctx, x, y, site === home ? 3 : 1.8, color);
-  } else {
-    const radius = site.id === 'fold' ? 15 : 10;
-    const globe = ctx.createRadialGradient(x - radius * 0.41, y - radius * 0.46, 1, x, y, radius);
-    globe.addColorStop(0, color);
-    globe.addColorStop(0.56, `${color}b0`);
-    globe.addColorStop(1, '#211833');
-    dot(ctx, x, y, radius, globe);
-    ring(ctx, x, y, radius, `${color}8a`);
-    if (site.id === 'fold') {
-      ctx.beginPath();
-      ctx.ellipse(x, y, 26, 6, -0.4, 0, Math.PI);
-      ctx.strokeStyle = color;
-      ctx.stroke();
-    }
-  }
+  if (close) ring(ctx, x, y, radius + 13 + Math.sin(time * 2.4) * 3, 'rgba(203,182,255,.3)');
+  drawBody(ctx, site, x, y, radius, time);
   if (visited) {
-    dot(ctx, x + 14, y - 12, 3.4, '#a5e1ca');
-    ring(ctx, x + 14, y - 12, 4, ink);
+    ring(ctx, x, y, radius + 5, 'rgba(165,225,202,.75)', 1.4);
+    dot(ctx, x + radius + 4, y - radius - 3, 3.2, mint);
+    ring(ctx, x + radius + 4, y - radius - 3, 3.8, ink);
+  }
+  if (sampled) {
+    dot(ctx, x - radius - 4, y - radius - 3, 3.2, ember);
+    ring(ctx, x - radius - 4, y - radius - 3, 3.8, ink);
+  }
+  if (mission.qualityHints[site.id] === 'exotic' && !sampled) {
+    const sx = x + radius + 8;
+    const sy = y + radius * 0.4;
+    line(ctx, sx - 4, sy, sx + 4, sy, 'rgba(255,220,160,.9)');
+    line(ctx, sx, sy - 4, sx, sy + 4, 'rgba(255,220,160,.9)');
   }
   ctx.textAlign = 'center';
   ctx.font = '600 13px system-ui';
   ctx.fillStyle = close ? '#f5efff' : '#d2c8e8';
-  ctx.fillText(site.name, x, y + 25);
+  ctx.fillText(site.name, x, y + radius + 16);
   ctx.font = '9px monospace';
   ctx.fillStyle = '#9b8cb6';
-  ctx.fillText(site === home ? 'HOME RELAY' : site.kind.toUpperCase(), x, y + 39);
+  ctx.fillText(site === home ? 'HOME RELAY' : site.kind.toUpperCase(), x, y + radius + 30);
 }
 
 let chart;
@@ -272,23 +478,56 @@ export function paintChart(canvas, mission, time) {
   const ctx = canvas.getContext('2d');
   ctx.drawImage(chart, 0, 0);
   ctx.lineWidth = 1;
+  // Fading flight trail, newest segment brightest.
   if (mission.trail.length > 1) {
-    ctx.beginPath();
-    ctx.moveTo(mission.trail[0].x, mission.trail[0].y);
-    for (const point of mission.trail) ctx.lineTo(point.x, point.y);
-    ctx.lineTo(mission.x, mission.y);
-    ctx.strokeStyle = 'rgba(181,162,243,.41)';
-    ctx.stroke();
+    const points = [...mission.trail, { x: mission.x, y: mission.y }];
+    for (let i = 1; i < points.length; i += 1) {
+      const alpha = 0.08 + 0.5 * (i / points.length);
+      line(ctx, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, `rgba(181,162,243,${alpha})`);
+    }
   }
   if (mission.target) {
-    ctx.setLineDash([5, 6]);
-    line(ctx, mission.x, mission.y, mission.target.x, mission.target.y, 'rgba(255,174,139,.76)');
-    ctx.setLineDash([]);
-    ring(ctx, mission.target.x, mission.target.y, 7, ember);
+    const steps = 26;
+    for (let i = 0; i < steps; i += 1) {
+      const t0 = i / steps;
+      const t1 = (i + 0.55) / steps;
+      const mx = mission.x + (mission.target.x - mission.x) * ((t0 + t1) / 2);
+      const my = mission.y + (mission.target.y - mission.y) * ((t0 + t1) / 2);
+      const inHazard = hazards.some(z => Math.hypot(mx - z.x, my - z.y) <= z.r);
+      line(
+        ctx,
+        mission.x + (mission.target.x - mission.x) * t0,
+        mission.y + (mission.target.y - mission.y) * t0,
+        mission.x + (mission.target.x - mission.x) * t1,
+        mission.y + (mission.target.y - mission.y) * t1,
+        inHazard ? 'rgba(255,120,110,.9)' : 'rgba(255,174,139,.76)',
+      );
+    }
+    ctx.save();
+    ctx.translate(mission.target.x, mission.target.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.strokeStyle = ember;
+    ctx.strokeRect(-5, -5, 10, 10);
+    ctx.restore();
   }
   for (const site of destinations) marker(ctx, site, mission, time);
+  // Survey ring around the ship with a slow pulse.
+  const pulse = 0.22 + 0.1 * Math.sin(time * 2.4);
+  ctx.setLineDash([2, 5]);
+  ring(ctx, mission.x, mission.y, range, `rgba(190,176,250,${pulse})`);
+  ctx.setLineDash([]);
   haze(ctx, mission.x, mission.y, 27, 'rgba(255,174,139,.29)');
-  ship(ctx, mission.x, mission.y, mission.angle);
+  ship(ctx, mission.x, mission.y, mission.angle, 1, time);
+  if (mission.hazardNow) {
+    const zone = hazards.find(z => z.id === mission.hazardNow);
+    if (zone) {
+      ring(ctx, zone.x, zone.y, zone.r, 'rgba(255,120,110,.5)', 1.6);
+      ctx.textAlign = 'left';
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#ff9a8a';
+      ctx.fillText(`HAZARD: ${zone.kind.toUpperCase()}`, 14, 20);
+    }
+  }
   ctx.textAlign = 'left';
   ctx.font = '10px monospace';
   ctx.fillStyle = violet;
@@ -298,4 +537,47 @@ export function paintChart(canvas, mission, time) {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#9b8cb6';
   ctx.fillText(`X ${Math.round(mission.x).toString().padStart(3, '0')}  Y ${Math.round(mission.y).toString().padStart(3, '0')}`, 840, 453);
+}
+
+// Close-up of the focused site for the side-panel inset.
+export function paintSiteInset(canvas, site, mission, time = 0) {
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  ctx.fillStyle = '#0c0a16';
+  ctx.fillRect(0, 0, width, height);
+  stars(ctx, width, height, 90, 6107 + site.x);
+  const cx = width * 0.42;
+  const cy = height * 0.52;
+  const radius = Math.min(width, height) * 0.34;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.3);
+  ctx.setLineDash([2, 6]);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 1.7, radius * 0.62, 0, 0, tau);
+  ctx.strokeStyle = 'rgba(189,161,243,.35)';
+  ctx.stroke();
+  ctx.restore();
+  ctx.setLineDash([]);
+  drawBody(ctx, site, cx, cy, radius, time);
+  // Rotating scan sweep.
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(time * 0.7);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, radius * 1.45, -0.22, 0.22);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(165,225,202,.1)';
+  ctx.fill();
+  ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.font = '9px monospace';
+  ctx.fillStyle = '#9b8cb6';
+  ctx.fillText(site.kind.toUpperCase(), 10, height - 10);
+  ctx.textAlign = 'right';
+  const state = mission.samples.has(site.id) ? 'SAMPLED'
+    : mission.charts.has(site.id) ? 'CHARTED' : 'UNCHARTED';
+  ctx.fillStyle = state === 'UNCHARTED' ? '#9b8cb6' : mint;
+  ctx.fillText(state, width - 10, height - 10);
 }

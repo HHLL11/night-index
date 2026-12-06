@@ -4,7 +4,7 @@
 
 # Night Index
 
-Pilot a survey ship through seven uncharted sites beyond Kestrel Relay. Chart at least four sites, recover three samples, then transmit from the relay. You lose when propellant or hull integrity reaches zero.
+Pilot a survey ship through seven uncharted sites beyond Kestrel Relay. Chart at least four sites, recover three samples, then transmit from the relay. You lose when propellant or hull integrity reaches zero. Every scan opens a choice of survey approach, every charted site draws an encounter with two possible responses, and three hazard zones — a debris drift, a gravity well, and a radiation belt — price themselves into your routes.
 
 ## Run
 
@@ -16,12 +16,13 @@ With Node.js 22.18 or later, run `node main.ts --serve` and open `http://localho
 | --- | --- |
 | WASD or arrow keys | Steer the ship and cancel autopilot |
 | Click a site or waypoint | Fly there on autopilot |
-| E | Scan a nearby site, or transmit from Kestrel Relay once both quotas are met |
+| E | Scan a nearby site; at Kestrel Relay, transmit once both quotas are met, otherwise resupply (+60 propellant, +20 hull, −120 score) |
 | L | Land at a charted site with a sample |
+| 1 / 2 / 3 | Choose a survey approach or an encounter response |
 | Esc | Clear the current autopilot course |
 | Enter | Launch or restart |
 
-Flight burns propellant by distance. The chart estimates the cost of the active course or the direct trip home. Every first scan rolls an encounter that can alter your reserves. The discovery log records findings, encounters, and cargo. Score earns 140 points per chart, 180 per sample, two per whole percent of propellant, one per whole percent of hull, and 350 for transmitting.
+Flight burns propellant by distance, faster inside hazard zones; the chart prices the active course with hazard exposure included and tints hazard segments red. Scanning opens an approach choice — Orbital scan (safe), Low pass (6 propellant, +70 chart credit, reveals the sample grade), or Surface probe (3 propellant, hull risk, +180 chart credit, best sample odds, occasional core fragments worth 90). Each charted site then draws an encounter from a ten-event deck; pick one of two responses trading propellant, hull, and survey points. Samples grade Common (180), Rare (288), or Exotic (450). Three contracts pay bonuses: chart Far Fold (+250), recover an exotic sample (+300), and complete the full seven-site survey (+500). Score also earns 140 per chart plus approach bonuses, encounter points, two per whole percent of propellant, one per whole percent of hull, an efficiency bonus for returning with high reserves, and 350 for transmitting. The debrief grades the run from Drifter to Master Archivist and lists every field finding.
 
 The default survey seed is `6107`. Add `?seed=1234` to replay the same encounter sequence with a different seed. Restart keeps the current seed.
 
